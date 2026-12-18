@@ -408,6 +408,27 @@ body {
   color: rgba(255, 253, 248, 0.88);
 }
 
+.resume-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 18px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  background: var(--gold-soft);
+  border: 1.5px solid var(--gold-border);
+  font-size: 0.9rem;
+  color: #451a03;
+}
+
+.resume-banner span {
+  margin-left: 8px;
+  color: var(--ink-secondary);
+  font-size: 0.84rem;
+}
+
 /* ==================== SETUP GRID ==================== */
 .setup-grid {
   display: grid;
@@ -708,6 +729,39 @@ body {
 .btn-ghost:hover:not(:disabled) {
   background: var(--bg-subtle);
   color: var(--ink);
+}
+
+.page-back-bar {
+  margin-bottom: 14px;
+}
+
+.btn-back {
+  padding-left: 11px;
+  padding-right: 13px;
+}
+
+.instant-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+  color: var(--gold);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.instant-toggle-pill input {
+  accent-color: var(--crimson);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
 }
 
 /* ==================== ACTIVE EXAM ==================== */

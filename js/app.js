@@ -28,6 +28,9 @@
   let bankSearchQuery = '';
   let hideBankAnswers = false;
   let confirmCallback = null;
+  let currentView = 'setup';
+  let navStack = ['setup'];
+  let lastCheckedAt = 0;
 
   // ==================== DOM REFS ====================
   const $ = (id) => document.getElementById(id);
@@ -107,8 +110,9 @@
     return Array.isArray(q.sources) && q.sources.some((s) => s.addedAnswer);
   }
 
-  // ==================== NAVIGATION ====================
-  function showView(viewKey) {
+  // ==================== NAVIGATION & BROWSER HISTORY ====================
+  function renderViewVisibility(viewKey) {
+    currentView = viewKey;
     Object.entries(views).forEach(([k, el]) => {
       el.classList.toggle('active', k === viewKey);
     });
@@ -117,7 +121,84 @@
       const isExamGroup = target === 'exam' && (viewKey === 'setup' || viewKey === 'active' || viewKey === 'result');
       tab.classList.toggle('active', isExamGroup || target === viewKey);
     });
+    if (viewKey === 'bank') renderBankView();
+    if (viewKey === 'history') renderHistoryView();
+    if (viewKey === 'setup') updateResumeBanner();
+    if (viewKey === 'active' && session && !session.finished) {
+      startTimer();
+      renderActiveQuestion();
+      renderNavigator();
+    } else if (viewKey !== 'active') {
+      stopTimer();
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function showView(viewKey, options = {}) {
+    const { replace = false, fromPopState = false } = options;
+
+    // Guard if navigating to a view whose session no longer exists
+    if ((viewKey === 'active' || viewKey === 'result') && !session) {
+      viewKey = 'setup';
+    }
+    if (viewKey === 'active' && session && session.finished) {
+      viewKey = 'result';
+    }
+
+    if (!fromPopState) {
+      if (replace) {
+        navStack[navStack.length - 1] = viewKey;
+        try {
+          window.history.replaceState({ view: viewKey }, '', `#${viewKey}`);
+        } catch {
+          // Ignore if history API is restricted
+        }
+      } else if (viewKey !== currentView) {
+        navStack.push(viewKey);
+        try {
+          window.history.pushState({ view: viewKey }, '', `#${viewKey}`);
+        } catch {
+          // Ignore if history API is restricted
+        }
+      }
+    }
+
+    renderViewVisibility(viewKey);
+  }
+
+  function goBack() {
+    if (navStack.length > 1) {
+      window.history.back();
+    } else {
+      showView('setup', { replace: true });
+    }
+  }
+
+  window.addEventListener('popstate', (e) => {
+    // Close open modals first on Back
+    if (!$('confirmModal').classList.contains('hidden')) {
+      closeConfirmModal();
+    }
+    if (!$('customQModal').classList.contains('hidden')) {
+      closeCustomQModal();
+    }
+
+    if (navStack.length > 1) navStack.pop();
+    const targetFromState = e.state && e.state.view;
+    const hashView = (window.location.hash || '').replace(/^#/, '');
+    const candidate = targetFromState || (views[hashView] ? hashView : navStack[navStack.length - 1] || 'setup');
+    showView(candidate, { fromPopState: true });
+  });
+
+  function updateResumeBanner() {
+    const banner = $('resumeBanner');
+    if (session && !session.finished) {
+      const filled = session.answers.filter((a) => a.trim()).length;
+      $('resumeBannerMeta').textContent = `(${session.packName} • Câu ${session.currentIndex + 1}/${session.questions.length} • ${filled} câu đã điền)`;
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
   }
 
   // ==================== SETUP RENDER ====================
@@ -201,6 +282,7 @@
       packId: packObj.id,
       packName: customLabel || packObj.name,
       mode: setupState.mode,
+      instantCheck: setupState.mode === 'practice',
       studentName: nameVal,
       timeLimitSec: setupState.timeLimitMin * 60,
       startedAt: Date.now(),
@@ -217,21 +299,22 @@
       manualOverrides: pool.map(() => false)
     };
 
-    $('activeModeBadge').textContent = session.mode === 'practice' ? 'Luyện tập tức thì' : 'Thi thử chấm cuối';
     $('activePackTitle').textContent = session.packName;
+    syncInstantModeUI();
 
-    const isPractice = session.mode === 'practice';
-    $('streakDisplay').classList.toggle('hidden', !isPractice);
-    document.querySelectorAll('.practice-only').forEach((el) => el.classList.toggle('hidden', !isPractice));
-    $('checkAnswerBtn').textContent = isPractice ? 'Kiểm tra đáp án ↵' : 'Lưu & Câu tiếp ↵';
-    $('shortcutTip').innerHTML = isPractice
-      ? 'Nhấn <strong>Enter</strong> để kiểm tra (nhấn Enter lần nữa để sang câu tiếp) • <strong>Alt + ← / →</strong> để chuyển câu'
-      : 'Nhấn <strong>Enter</strong> để chuyển nhanh sang câu tiếp theo • <strong>Alt + ← / →</strong> để di chuyển';
-
-    startTimer();
     showView('active');
-    renderActiveQuestion();
-    renderNavigator();
+  }
+
+  function syncInstantModeUI() {
+    if (!session) return;
+    const isInstant = Boolean(session.instantCheck);
+    $('instantCheckToggle').checked = isInstant;
+    $('activeModeBadge').textContent = isInstant ? 'Trả lời & xem ngay' : 'Thi giấu đáp án';
+    $('streakDisplay').classList.toggle('hidden', !isInstant);
+    document.querySelectorAll('.practice-only').forEach((el) => el.classList.toggle('hidden', !isInstant));
+    $('shortcutTip').innerHTML = isInstant
+      ? 'Nhấn <strong>Enter</strong> để trả lời &amp; xem kết quả ngay (nhấn <strong>Enter</strong> lần nữa để sang câu tiếp) • <strong>Ctrl + ← / →</strong> để chuyển câu'
+      : 'Nhấn <strong>Enter</strong> để lưu &amp; sang câu tiếp (bật <strong>Enter chấm ngay</strong> ở góc trên nếu muốn xem kết quả tức thì) • <strong>Ctrl + ← / →</strong> để chuyển câu';
   }
 
   function startTimer() {
@@ -272,7 +355,7 @@
     const idx = session.currentIndex;
     const q = session.questions[idx];
     const total = session.questions.length;
-    const isPractice = session.mode === 'practice';
+    const isInstant = Boolean(session.instantCheck);
     const isChecked = session.checked[idx];
     const res = session.results[idx];
 
@@ -314,7 +397,7 @@
     const nextPracticeBtn = $('practiceNextBtn');
     const checkBtn = $('checkAnswerBtn');
 
-    if (isPractice && isChecked && res) {
+    if (isInstant && isChecked && res) {
       const effectiveCorrect = res.correct || session.manualOverrides[idx];
       input.classList.add(effectiveCorrect ? 'input-correct' : 'input-wrong');
 
@@ -354,14 +437,15 @@
       $('feedbackCanonical').textContent = q.displayAnswer;
       $('feedbackExplanation').textContent = q.explanation || '';
 
-      checkBtn.textContent = 'Kiểm tra lại';
+      checkBtn.classList.add('hidden');
       nextPracticeBtn.classList.remove('hidden');
       nextPracticeBtn.textContent = idx === total - 1 ? 'Xem kết quả cuối cùng ↵' : 'Câu tiếp theo ↵';
     } else {
       fb.classList.add('hidden');
       nextPracticeBtn.classList.add('hidden');
-      checkBtn.textContent = isPractice
-        ? 'Kiểm tra đáp án ↵'
+      checkBtn.classList.remove('hidden');
+      checkBtn.textContent = isInstant
+        ? 'Trả lời ngay ↵'
         : idx === total - 1
           ? 'Lưu & Nộp bài ↵'
           : 'Lưu & Câu tiếp ↵';
@@ -387,7 +471,7 @@
     if (!session) return;
     const grid = $('questionNavGrid');
     grid.innerHTML = '';
-    const isPractice = session.mode === 'practice';
+    const isInstant = Boolean(session.instantCheck);
 
     session.questions.forEach((_, idx) => {
       const btn = document.createElement('button');
@@ -398,7 +482,7 @@
       if (idx === session.currentIndex) btn.classList.add('current');
       if (session.flagged[idx]) btn.classList.add('flagged');
 
-      if (isPractice && session.checked[idx] && session.results[idx]) {
+      if (isInstant && session.checked[idx] && session.results[idx]) {
         const ok = session.results[idx].correct || session.manualOverrides[idx];
         btn.classList.add(ok ? 'correct' : 'wrong');
       } else if (session.answers[idx].trim()) {
@@ -421,38 +505,50 @@
     const val = $('answerInput').value;
     if (session.answers[idx] !== val) {
       session.answers[idx] = val;
-      // In practice mode, if user edits answer after checking, reset checked flag so Enter re-checks
-      if (session.mode === 'practice' && session.checked[idx]) {
+      // If user edits answer after checking, reset checked flag so Enter re-checks immediately
+      if (session.instantCheck && session.checked[idx]) {
         session.checked[idx] = false;
         session.results[idx] = null;
         session.manualOverrides[idx] = false;
+        $('feedbackPanel').classList.add('hidden');
+        $('practiceNextBtn').classList.add('hidden');
+        $('checkAnswerBtn').classList.remove('hidden');
+        $('checkAnswerBtn').textContent = 'Trả lời ngay ↵';
+        $('answerInput').classList.remove('input-correct', 'input-wrong');
       }
     }
   }
 
+  function advanceToNextQuestion() {
+    if (!session) return;
+    if (session.currentIndex < session.questions.length - 1) {
+      session.currentIndex += 1;
+      renderActiveQuestion();
+      renderNavigator();
+    } else {
+      finishSession(true);
+    }
+  }
+
   function handleAnswerSubmit(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (!session) return;
     const idx = session.currentIndex;
     const val = $('answerInput').value;
     session.answers[idx] = val;
 
-    if (session.mode === 'practice') {
-      // If already checked and unchanged, Enter advances to next question!
+    if (session.instantCheck) {
+      // If already checked and unchanged: 2nd Enter advances (with 350ms guard so accidental double-Enter never skips!)
       if (session.checked[idx]) {
-        if (idx < session.questions.length - 1) {
-          session.currentIndex += 1;
-          renderActiveQuestion();
-          renderNavigator();
-        } else {
-          finishSession(true);
-        }
+        if (Date.now() - lastCheckedAt < 350) return;
+        advanceToNextQuestion();
         return;
       }
 
       const res = grade(val, session.questions[idx]);
       session.checked[idx] = true;
       session.results[idx] = res;
+      lastCheckedAt = Date.now();
 
       if (res.correct) {
         session.streak += 1;
@@ -464,7 +560,7 @@
       renderActiveQuestion();
       renderNavigator();
     } else {
-      // Exam mode: move next or prompt finish on last question
+      // Blind exam mode: move next or prompt finish on last question
       if (idx < session.questions.length - 1) {
         session.currentIndex += 1;
         renderActiveQuestion();
@@ -905,10 +1001,8 @@
             showView('setup');
           }
         } else if (target === 'bank') {
-          renderBankView();
           showView('bank');
         } else if (target === 'history') {
-          renderHistoryView();
           showView('history');
         }
       });
@@ -949,9 +1043,28 @@
     $('studentNameInput').value = setupState.studentName;
 
     $('startExamBtn').addEventListener('click', () => startSession());
+    $('resumeExamBtn').addEventListener('click', () => {
+      if (session && !session.finished) showView('active');
+    });
 
     // Active exam controls
     $('answerForm').addEventListener('submit', handleAnswerSubmit);
+
+    // Prevent IME composition Enter from submitting prematurely while typing Vietnamese
+    $('answerInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.isComposing) {
+        e.preventDefault();
+      }
+    });
+
+    $('instantCheckToggle').addEventListener('change', (e) => {
+      if (!session) return;
+      session.instantCheck = e.target.checked;
+      session.mode = session.instantCheck ? 'practice' : 'exam';
+      syncInstantModeUI();
+      renderActiveQuestion();
+      renderNavigator();
+    });
 
     $('answerInput').addEventListener('input', (e) => {
       $('clearInputBtn').classList.toggle('hidden', !e.target.value);
@@ -1015,23 +1128,42 @@
 
     $('finishExamBtn').addEventListener('click', requestFinishExam);
 
-    $('exitExamBtn').addEventListener('click', () => {
-      openConfirmModal('Bạn có chắc muốn thoát bài thi hiện tại? Tiến trình chưa nộp sẽ không được lưu.', () => {
-        stopTimer();
-        session = null;
-        showView('setup');
-      });
+    // On-page Back buttons
+    $('activeBackBtn').addEventListener('click', () => {
+      saveCurrentInput();
+      goBack();
     });
+    $('resultBackBtn').addEventListener('click', goBack);
+    $('bankBackBtn').addEventListener('click', goBack);
+    $('historyBackBtn').addEventListener('click', goBack);
 
-    // Keyboard shortcuts during exam
+    // Keyboard shortcuts during exam (never hijack browser Alt+Left Back shortcut!)
     document.addEventListener('keydown', (e) => {
-      if (!session || session.finished || !views.active.classList.contains('active')) return;
-      if (e.altKey && e.key === 'ArrowRight') {
+      const modalOpen =
+        !$('confirmModal').classList.contains('hidden') ||
+        !$('customQModal').classList.contains('hidden');
+
+      if (e.key === 'Escape' && modalOpen) {
+        closeConfirmModal();
+        closeCustomQModal();
+        return;
+      }
+
+      if (!session || session.finished || !views.active.classList.contains('active') || modalOpen) return;
+
+      if (e.ctrlKey && e.key === 'ArrowRight') {
         e.preventDefault();
         $('nextQuestionBtn').click();
-      } else if (e.altKey && e.key === 'ArrowLeft') {
+      } else if (e.ctrlKey && e.key === 'ArrowLeft') {
         e.preventDefault();
         $('prevQuestionBtn').click();
+      } else if (e.key === 'Enter' && !e.isComposing) {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        // If focus isn't on the input or another button, Enter submits/checks or advances!
+        if (document.activeElement !== $('answerInput') && tag !== 'BUTTON' && tag !== 'A' && tag !== 'TEXTAREA') {
+          e.preventDefault();
+          handleAnswerSubmit();
+        }
       }
     });
 
@@ -1158,6 +1290,9 @@
     updateGlobalCounts();
     renderPackCards();
     bindEvents();
+    const initialHash = (window.location.hash || '').replace(/^#/, '');
+    const initialView = initialHash === 'bank' || initialHash === 'history' ? initialHash : 'setup';
+    showView(initialView, { replace: true });
   }
 
   init();

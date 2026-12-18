@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Merriweather:ital,wght@0,700;1,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -82,6 +82,14 @@
         </div>
       </div>
 
+      <div class="resume-banner hidden" id="resumeBanner">
+        <div>
+          <strong>Bạn đang có bài thi làm dở</strong>
+          <span id="resumeBannerMeta"></span>
+        </div>
+        <button type="button" class="btn btn-gold btn-sm" id="resumeExamBtn">Tiếp tục bài đang làm →</button>
+      </div>
+
       <div class="setup-grid">
         <!-- Left: Pack selection -->
         <div class="card">
@@ -104,17 +112,17 @@
             <div class="mode-cards">
               <button type="button" class="mode-card active" data-mode="practice">
                 <div class="mode-head">
-                  <strong>Luyện tập tức thì</strong>
-                  <span class="pill pill-gold">Rung Chuông Vàng</span>
+                  <strong>Trả lời &amp; Xem kết quả ngay</strong>
+                  <span class="pill pill-gold">Enter chấm ngay</span>
                 </div>
-                <p>Chấm ngay từng câu khi nhấn Enter, hiển thị gợi ý và giải thích lịch sử.</p>
+                <p>Nhấn Enter để xem đúng/sai và đáp án chuẩn ngay lập tức, cuối bài vẫn tính điểm /10.</p>
               </button>
               <button type="button" class="mode-card" data-mode="exam">
                 <div class="mode-head">
-                  <strong>Thi thử chấm cuối</strong>
+                  <strong>Thi giấu đáp án (Chấm cuối)</strong>
                   <span class="pill pill-red">Tính điểm /10</span>
                 </div>
-                <p>Điền toàn bộ đề, đánh dấu câu khó, nộp bài một lần để xem bảng điểm chi tiết.</p>
+                <p>Điền hết đề trước rồi mới xem kết quả khi nộp bài (vẫn có thể bật xem ngay trong lúc thi).</p>
               </button>
             </div>
           </div>
@@ -170,7 +178,8 @@
     <section id="viewActive" class="view-section">
       <div class="exam-statusbar">
         <div class="status-left">
-          <span class="pill pill-red" id="activeModeBadge">Luyện tập</span>
+          <button type="button" class="btn btn-secondary btn-sm btn-back" id="activeBackBtn" title="Quay lại trang trước">← Quay lại</button>
+          <span class="pill pill-red" id="activeModeBadge">Trả lời ngay</span>
           <span class="status-pack" id="activePackTitle">Tổng hợp đầy đủ</span>
         </div>
         <div class="status-center">
@@ -180,6 +189,10 @@
           </div>
         </div>
         <div class="status-right">
+          <label class="instant-toggle-pill" for="instantCheckToggle" title="Bật để nhấn Enter là chấm và hiện kết quả ngay">
+            <input type="checkbox" id="instantCheckToggle" checked />
+            <span>Enter chấm ngay</span>
+          </label>
           <div class="timer-pill" id="timerDisplay" title="Thời gian">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             <span id="timerText">00:00</span>
@@ -187,7 +200,6 @@
           <div class="streak-pill hidden" id="streakDisplay" title="Chuỗi trả lời đúng liên tiếp">
             ★ <span id="streakText">0</span>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="exitExamBtn">Thoát</button>
         </div>
       </div>
 
@@ -233,7 +245,7 @@
                 <button type="button" class="btn btn-gold hidden" id="practiceNextBtn">Câu tiếp theo ↵</button>
               </div>
             </div>
-            <div class="shortcut-tip" id="shortcutTip">Nhấn <strong>Enter</strong> để kiểm tra • <strong>Alt + ← / →</strong> để chuyển câu</div>
+            <div class="shortcut-tip" id="shortcutTip">Nhấn <strong>Enter</strong> để trả lời &amp; xem kết quả ngay (nhấn Enter lần nữa để sang câu tiếp) • <strong>Ctrl + ← / →</strong> để chuyển câu</div>
           </form>
 
           <!-- Instant feedback panel (Practice mode) -->
@@ -274,6 +286,9 @@
 
     <!-- ==================== VIEW 3: RESULT & REVIEW ==================== -->
     <section id="viewResult" class="view-section">
+      <div class="page-back-bar">
+        <button type="button" class="btn btn-secondary btn-sm btn-back" id="resultBackBtn">← Quay lại trang trước</button>
+      </div>
       <div class="card result-hero">
         <div class="result-ring-wrap">
           <svg class="result-ring" viewBox="0 0 120 120">
@@ -338,6 +353,9 @@
 
     <!-- ==================== VIEW 4: QUESTION BANK & SMART TESTER ==================== -->
     <section id="viewBank" class="view-section">
+      <div class="page-back-bar">
+        <button type="button" class="btn btn-secondary btn-sm btn-back" id="bankBackBtn">← Quay lại trang trước</button>
+      </div>
       <div class="card bank-toolbar-card">
         <div class="bank-head-row">
           <div>
@@ -399,6 +417,9 @@
 
     <!-- ==================== VIEW 5: HISTORY ==================== -->
     <section id="viewHistory" class="view-section">
+      <div class="page-back-bar">
+        <button type="button" class="btn btn-secondary btn-sm btn-back" id="historyBackBtn">← Quay lại trang trước</button>
+      </div>
       <div class="card">
         <div class="bank-head-row">
           <div>
@@ -466,8 +487,8 @@
     </div>
   </footer>
 
-  <script src="data/questions.js"></script>
-  <script src="js/grader.js"></script>
-  <script src="js/app.js"></script>
+  <script src="data/questions.js?v=3"></script>
+  <script src="js/grader.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>
