@@ -902,19 +902,6 @@ body {
   white-space: pre-line;
 }
 
-.q-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 14px;
-  padding: 7px 12px;
-  border-radius: 8px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  font-size: 0.83rem;
-  color: var(--ink-secondary);
-}
-
 .answer-input-wrap {
   position: relative;
   margin-bottom: 16px;

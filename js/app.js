@@ -301,14 +301,6 @@
       quoteEl.classList.add('hidden');
     }
 
-    const hintEl = $('qInputHint');
-    if (q.inputHint) {
-      hintEl.textContent = `Gợi ý cách điền: ${q.inputHint}`;
-      hintEl.classList.remove('hidden');
-    } else {
-      hintEl.classList.add('hidden');
-    }
-
     const input = $('answerInput');
     input.value = session.answers[idx];
     input.classList.remove('input-correct', 'input-wrong');
@@ -1124,7 +1116,6 @@
         sources: [{ pack: 'word1', label: 'Tự bổ sung', addedAnswer: true }],
         category: 'Câu hỏi tự thêm',
         prompt,
-        inputHint: 'Gõ câu trả lời ngắn gọn (không phân biệt hoa/thường/dấu)',
         displayAnswer: answer,
         explanation,
         grading: { type: 'text', answers: [answer, ...aliases] }
